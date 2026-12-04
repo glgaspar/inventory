@@ -9,11 +9,11 @@
     <string name="home_new_session">Nova movimentação</string>
     <string name="home_inventory">Estoque</string>
     <plurals name="home_continue_session">
-        <item quantity="one">Continuar entrada (%d item)</item>
-        <item quantity="other">Continuar entrada (%d itens)</item>
+        <item quantity="one">Continuar movimentação (%d item)</item>
+        <item quantity="other">Continuar movimentação (%d itens)</item>
     </plurals>
 
-    <string name="discard_session_title">Descartar a entrada atual?</string>
+    <string name="discard_session_title">Descartar a movimentação atual?</string>
     <string name="discard_session_message">Os itens já lidos serão perdidos.</string>
     <string name="discard">Descartar</string>
     <string name="cancel">Cancelar</string>
@@ -41,7 +41,7 @@
     <string name="create_failed">Não foi possível salvar o produto: %1$s</string>
 
     <string name="action_send">Enviar</string>
-    <string name="action_cancel_session">Cancelar entrada</string>
+    <string name="action_cancel_session">Cancelar movimentação</string>
     <plurals name="sent_toast">
         <item quantity="one">%d item enviado</item>
         <item quantity="other">%d itens enviados</item>

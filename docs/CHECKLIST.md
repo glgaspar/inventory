@@ -10,11 +10,11 @@ Companion to [PLAN.md](PLAN.md). Tick items as they are verified on disk / on th
 - [x] 1.4 `app/build.gradle`: minSdk 17, Java 8, dependencies from catalog
 - [x] 1.5 Manifest (INTERNET, no backup rules), MaterialComponents theme, plain `MainActivity`, `androidTest` removed
 - [x] 1.6 `./gradlew assembleDebug` → BUILD SUCCESSFUL, APK reports `minSdkVersion 17`
-- [ ] 1.7 Device connection — **deferred: no USB cable available**
+- [ ] 1.7 Device connection (USB works but drops often: check the cable / dock contacts)
   - [x] udev rule `/etc/udev/rules.d/51-android.rules` for vendor `067e`; user in `plugdev`
-  - [ ] CN51: Developer options → USB debugging on; USB mode MTP/PTP (not mass storage)
-  - [ ] Accept the RSA prompt on first connection; `adb devices` shows `device`
-  - [ ] `./gradlew installDebug` and launch → screen shows "Inventory" (Step 0 on device)
+  - [x] CN51: Developer options → USB debugging on; USB mode MTP/PTP (not mass storage)
+  - [x] Accept the RSA prompt on first connection; `adb devices` shows `device`
+  - [x] `./gradlew installDebug` and launch → home screen on the device, no crash, no verifier errors
   - [ ] Scanner: Virtual Wedge enabled, suffix = Enter; test in a text field
 - [x] 1.8 `git init` + first commit
 
@@ -51,4 +51,7 @@ smoke-tested in an emulator (`API 17` system image) or wait for the device.
 - [x] Edit/delete products (delete only without history), product photo upload, undo a sent session (sender or admin); web UI for all of it
 - [x] App: register dialog filled from `/lookup` (with photo), who sent each movement in the history, Entrada/Consumo switch, Receitas screen; checked on the `cn51-api17` emulator
 - [ ] Point the app (Server setting) at the real API from the emulator / CN51
-- [ ] Deploy on the home server
+- [x] Deploy on the home server
+- [x] Real client IP behind a reverse proxy (`TRUSTED_PROXIES`)
+- [x] API uses its own database user, nightly database backups
+- [ ] CN51 on Wi-Fi, logged in to the real server, real scans (`docs/CN51.md` parts 3–5)
