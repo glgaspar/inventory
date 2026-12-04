@@ -3,7 +3,10 @@ package server
 import (
 	"database/sql"
 	"log/slog"
+	"net"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/glgaspar/inventory/api/activity"
@@ -23,7 +26,7 @@ func New(db *sql.DB) *echo.Echo {
 	e := echo.New()
 	e.HideBanner = true
 	e.HidePort = true
-	e.IPExtractor = echo.ExtractIPDirect()
+	e.IPExtractor = clientIP(os.Getenv("TRUSTED_PROXIES"))
 	secure := middleware.DefaultSecureConfig
 	secure.XFrameOptions = "DENY"
 	secure.ReferrerPolicy = "same-origin"
@@ -102,4 +105,26 @@ func requestLog() echo.MiddlewareFunc {
 			return nil
 		},
 	})
+}
+
+func clientIP(trustedProxies string) echo.IPExtractor {
+	trusted := map[string]bool{}
+	for _, ip := range strings.Split(trustedProxies, ",") {
+		if parsed := net.ParseIP(strings.TrimSpace(ip)); parsed != nil {
+			trusted[parsed.String()] = true
+		}
+	}
+	direct := echo.ExtractIPDirect()
+	return func(req *http.Request) string {
+		ip := direct(req)
+		if !trusted[ip] {
+			return ip
+		}
+		for _, header := range []string{"CF-Connecting-IP", "X-Real-IP"} {
+			if forwarded := net.ParseIP(strings.TrimSpace(req.Header.Get(header))); forwarded != nil {
+				return forwarded.String()
+			}
+		}
+		return ip
+	}
 }

@@ -554,3 +554,59 @@ func TestUndo(t *testing.T) {
 		t.Fatalf("undo activity %d", undos)
 	}
 }
+
+func TestClientIP(t *testing.T) {
+	extract := clientIP("192.0.2.10, 10.0.0.5")
+	cases := []struct {
+		remote  string
+		headers map[string]string
+		want    string
+	}{
+		{"203.0.113.9:5000", nil, "203.0.113.9"},
+		{"203.0.113.9:5000", map[string]string{"CF-Connecting-IP": "198.51.100.1"}, "203.0.113.9"},
+		{"192.0.2.10:443", map[string]string{"CF-Connecting-IP": "198.51.100.1", "X-Real-IP": "172.16.0.2"}, "198.51.100.1"},
+		{"10.0.0.5:443", map[string]string{"X-Real-IP": "198.51.100.2"}, "198.51.100.2"},
+		{"192.0.2.10:443", map[string]string{"CF-Connecting-IP": "not-an-ip"}, "192.0.2.10"},
+		{"192.0.2.10:443", nil, "192.0.2.10"},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.RemoteAddr = c.remote
+		for k, v := range c.headers {
+			req.Header.Set(k, v)
+		}
+		if got := extract(req); got != c.want {
+			t.Errorf("%s %v: %s, want %s", c.remote, c.headers, got, c.want)
+		}
+	}
+	if got := clientIP("")(httptest.NewRequest("GET", "/", nil)); got != "192.0.2.1" {
+		t.Errorf("no proxies configured: %s", got)
+	}
+}
+
+func TestLoginLimitPerRealIP(t *testing.T) {
+	t.Setenv("TRUSTED_PROXIES", "192.0.2.1")
+	admin := setup(t)
+	login := func(ip string) int {
+		req := httptest.NewRequest("POST", "/login", strings.NewReader(`{"username":"admin","password":"wrong-password"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("CF-Connecting-IP", ip)
+		rec := httptest.NewRecorder()
+		admin.e.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for i := 0; i < 10; i++ {
+		login("198.51.100.7")
+	}
+	if code := login("198.51.100.7"); code != 429 {
+		t.Fatalf("attacker should be limited: %d", code)
+	}
+	if code := login("198.51.100.8"); code != 401 {
+		t.Fatalf("someone else behind the same proxy must still be able to try: %d", code)
+	}
+	var log []activity.Entry
+	admin.call("GET", "/activity?limit=1", "", 200, &log)
+	if log[0].IP != "198.51.100.8" {
+		t.Fatalf("activity should record the real IP, got %s", log[0].IP)
+	}
+}
