@@ -38,8 +38,11 @@ public class NewProductDialog extends DialogFragment {
     }
 
     private static final String ARG_BARCODE = "barcode";
+    private static final String ARG_NAME = "name";
 
     private EditText name;
+    /** The shopping list name this barcode is for, or "". */
+    private String listName;
     private Spinner category;
     private Spinner unit;
     private EditText packageSize;
@@ -48,9 +51,11 @@ public class NewProductDialog extends DialogFragment {
     @Nullable
     private String imageUrl;
 
-    public static NewProductDialog newInstance(String barcode) {
+    /** name: what the shopping list called it, to prefill the form; null when not from the list. */
+    public static NewProductDialog newInstance(String barcode, @Nullable String name) {
         Bundle args = new Bundle();
         args.putString(ARG_BARCODE, barcode);
+        args.putString(ARG_NAME, name != null ? name : "");
         NewProductDialog dialog = new NewProductDialog();
         dialog.setArguments(args);
         return dialog;
@@ -65,6 +70,8 @@ public class NewProductDialog extends DialogFragment {
         TextView barcodeText = form.findViewById(R.id.barcode);
         barcodeText.setText(getString(R.string.new_product_barcode, barcode));
         name = form.findViewById(R.id.name);
+        listName = requireArguments().getString(ARG_NAME, "");
+        if (savedInstanceState == null) name.setText(listName);
         category = form.findViewById(R.id.category);
         unit = form.findViewById(R.id.unit);
         packageSize = form.findViewById(R.id.package_size);
@@ -115,7 +122,10 @@ public class NewProductDialog extends DialogFragment {
             @Override
             public void onSuccess(Suggestion s) {
                 if (!isAdded()) return;
-                if (name.getText().length() == 0 && s.name != null) name.setText(s.name);
+                // The online name is more precise than the list's, unless the user already typed.
+                if (name.getText().toString().equals(listName) && s.name != null && !s.name.isEmpty()) {
+                    name.setText(s.name);
+                }
                 if (s.category != null) category.setSelection(s.category.ordinal());
                 if (s.unit != null) unit.setSelection(s.unit.ordinal());
                 if (s.packageSize > 0 && packageSize.getText().length() == 0) {

@@ -114,4 +114,9 @@
     <string name="recipes_off">Recipe suggestions need a server with them turned on.</string>
     <string name="recipes_no_stock">There is nothing from the kitchen in stock to cook with.</string>
     <string name="recipes_failed">Could not get suggestions: %1$s</string>
+    <string name="home_shopping">From shopping list</string>
+    <string name="shopping_nothing_checked">Nothing on the shopping list is checked as bought</string>
+    <string name="shopping_failed">Could not load the shopping list: %1$s</string>
+    <string name="shopping_scan_next">Scan the barcode of: %1$s (×%2$d) · %3$d left</string>
+    <string name="shopping_skip">Skip</string>
 </resources>

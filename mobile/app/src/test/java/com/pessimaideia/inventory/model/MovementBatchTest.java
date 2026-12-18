@@ -1,6 +1,7 @@
 package com.pessimaideia.inventory.model;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
@@ -28,6 +29,16 @@ public class MovementBatchTest {
         assertEquals(10.0, batch.items.get(0).amount, 0.0);
         assertEquals(8, batch.items.get(1).productId);
         assertEquals(3.0, batch.items.get(1).amount, 0.0);
+    }
+
+    @Test
+    public void shoppingListRowsAreReported() {
+        SessionItem fromList = new SessionItem(RICE, 2);
+        fromList.shoppingItemId = 7L;
+
+        assertNull(MovementBatch.from(Movement.Type.IN, Arrays.asList(new SessionItem(SOAP, 1)), new Date(0)).shoppingItemIds);
+        MovementBatch batch = MovementBatch.from(Movement.Type.IN, Arrays.asList(fromList, new SessionItem(SOAP, 1)), new Date(0));
+        assertEquals(Arrays.asList(7L), batch.shoppingItemIds);
     }
 
     @Test

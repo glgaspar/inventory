@@ -11,6 +11,7 @@ import (
 	"github.com/glgaspar/inventory/api/products"
 	"github.com/glgaspar/inventory/api/web"
 	"github.com/labstack/echo/v4"
+	"github.com/lib/pq"
 )
 
 type InventoryItem struct {
@@ -40,6 +41,8 @@ type Batch struct {
 		Packages  int     `json:"packages"`
 		Amount    float64 `json:"amount"`
 	} `json:"items"`
+	// Shopping list lines this batch fulfils; they are removed in the same transaction.
+	ShoppingItemIDs []int64 `json:"shoppingItemIds"`
 }
 
 type Handler struct {
@@ -74,10 +77,16 @@ func (h Handler) Create(c echo.Context) error {
 			return db.HTTPError(err)
 		}
 	}
+	if len(b.ShoppingItemIDs) > 0 {
+		if _, err := tx.Exec("delete from shopping_items where id = any($1)", pq.Array(b.ShoppingItemIDs)); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	activity.Log(h.DB, c, &userID, "movements.create", map[string]any{"batchId": id, "type": b.Type, "items": len(b.Items)})
+	activity.Log(h.DB, c, &userID, "movements.create", map[string]any{"batchId": id, "type": b.Type, "items": len(b.Items),
+		"shoppingItems": len(b.ShoppingItemIDs)})
 	return c.JSON(http.StatusCreated, map[string]int64{"id": id})
 }
 

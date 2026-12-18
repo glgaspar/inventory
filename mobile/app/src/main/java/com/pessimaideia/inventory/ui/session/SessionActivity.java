@@ -28,6 +28,7 @@ import com.pessimaideia.inventory.model.Movement;
 import com.pessimaideia.inventory.model.MovementBatch;
 import com.pessimaideia.inventory.model.Product;
 import com.pessimaideia.inventory.model.SessionItem;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.scanner.ScannerInput;
 import com.pessimaideia.inventory.scanner.WedgeScannerInput;
 import java.util.Date;
@@ -39,6 +40,10 @@ public class SessionActivity extends AppCompatActivity
     private InventoryApi api;
     private SessionStore store;
     private List<SessionItem> items;
+    /** Bought on the shopping list but never registered: the next scans are for these, in order. */
+    private List<ShoppingItem> pending;
+    private View pendingBar;
+    private TextView pendingText;
     private SessionAdapter adapter;
     private RecyclerView list;
     private ProgressBar progress;
@@ -60,6 +65,7 @@ public class SessionActivity extends AppCompatActivity
         api = app.api();
         store = app.sessionStore();
         items = store.load();
+        pending = store.loadPending();
         type = store.hasSession() ? store.loadType() : Movement.Type.IN;
 
         list = findViewById(R.id.list);
@@ -70,6 +76,14 @@ public class SessionActivity extends AppCompatActivity
         typeIn.setOnClickListener(v -> setType(Movement.Type.IN));
         typeOut.setOnClickListener(v -> setType(Movement.Type.OUT));
         showType();
+        pendingBar = findViewById(R.id.pending_bar);
+        pendingText = findViewById(R.id.pending_text);
+        findViewById(R.id.btn_skip_pending).setOnClickListener(v -> {
+            pending.remove(0);
+            store.savePending(pending);
+            showPending();
+        });
+        showPending();
 
         adapter = new SessionAdapter(items, this);
         list.setLayoutManager(new LinearLayoutManager(this));
@@ -149,7 +163,7 @@ public class SessionActivity extends AppCompatActivity
     }
 
     private void confirmCancel() {
-        if (items.isEmpty()) {
+        if (items.isEmpty() && pending.isEmpty()) {
             finish();
             return;
         }
@@ -172,7 +186,7 @@ public class SessionActivity extends AppCompatActivity
             return;
         }
         int position = indexOf(barcode);
-        if (position >= 0) {
+        if (position >= 0 && pending.isEmpty()) {
             onChangePackages(position, +1);
             return;
         }
@@ -201,7 +215,8 @@ public class SessionActivity extends AppCompatActivity
     private void askForNewProduct(String barcode) {
         // If the user left the screen during the lookup, showing a dialog now would crash.
         if (getSupportFragmentManager().isStateSaved()) return;
-        NewProductDialog.newInstance(barcode).show(getSupportFragmentManager(), "new_product");
+        String name = pending.isEmpty() ? null : pending.get(0).name;
+        NewProductDialog.newInstance(barcode, name).show(getSupportFragmentManager(), "new_product");
     }
 
     @Override
@@ -244,6 +259,13 @@ public class SessionActivity extends AppCompatActivity
         ViewCompat.setBackgroundTintList(typeOut, ColorStateList.valueOf(type == Movement.Type.OUT ? fill : none));
     }
 
+    private void showPending() {
+        pendingBar.setVisibility(pending.isEmpty() ? View.GONE : View.VISIBLE);
+        if (pending.isEmpty()) return;
+        ShoppingItem next = pending.get(0);
+        pendingText.setText(getString(R.string.shopping_scan_next, next.name, next.quantity, pending.size()));
+    }
+
     private void setBusy(boolean value) {
         busy = value;
         progress.setVisibility(value ? View.VISIBLE : View.INVISIBLE);
@@ -252,8 +274,17 @@ public class SessionActivity extends AppCompatActivity
 
     // ---- changing the list ---------------------------------------------------------------
 
+    /** Adds a scanned product; while there are pending shopping items it fulfils the first one. */
     private void addItem(Product product) {
-        items.add(new SessionItem(product, 1));
+        SessionItem item = new SessionItem(product, 1);
+        if (!pending.isEmpty()) {
+            ShoppingItem bought = pending.remove(0);
+            item.packages = bought.quantity;
+            item.shoppingItemId = bought.id;
+            store.savePending(pending);
+            showPending();
+        }
+        items.add(item);
         int position = items.size() - 1;
         adapter.notifyItemInserted(position);
         list.scrollToPosition(position);

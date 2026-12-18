@@ -6,6 +6,7 @@ import com.pessimaideia.inventory.model.Movement;
 import com.pessimaideia.inventory.model.MovementBatch;
 import com.pessimaideia.inventory.model.Product;
 import com.pessimaideia.inventory.model.RecipeResult;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.model.Suggestion;
 import com.pessimaideia.inventory.model.Unit;
 
@@ -56,6 +57,7 @@ public class MockInventoryApi implements InventoryApi {
 
     private final List<Product> products = new ArrayList<>();
     private final List<Movement> movements = new ArrayList<>();
+    private final List<ShoppingItem> shopping = new ArrayList<>();
     private long nextProductId = 1;
     private long nextMovementId = 1;
     private long nextBatchId = 1;
@@ -76,6 +78,11 @@ public class MockInventoryApi implements InventoryApi {
         addMovement(2, Movement.Type.IN, 3, "2026-09-01T10:00:00Z");
         addMovement(5, Movement.Type.IN, 2, "2026-09-05T15:00:00Z");
         addMovement(7, Movement.Type.IN, 1, "2026-09-05T15:00:00Z");
+
+        // A shopping list half done: one registered product and one new thing bought.
+        shopping.add(new ShoppingItem(1, findProductById(4), "Café 500g", 2, true));
+        shopping.add(new ShoppingItem(2, null, "Leite condensado", 3, true));
+        shopping.add(new ShoppingItem(3, findProductById(8), "Sabonete", 4, false));
     }
 
     private synchronized Product addProduct(String barcode, String name, Category category,
@@ -144,6 +151,13 @@ public class MockInventoryApi implements InventoryApi {
             for (MovementBatch.Item item : batch.items) {
                 addMovement(item.productId, batch.type, item.packages, batch.at);
             }
+            if (batch.shoppingItemIds != null) {
+                synchronized (this) {
+                    for (int i = shopping.size() - 1; i >= 0; i--) {
+                        if (batch.shoppingItemIds.contains(shopping.get(i).id)) shopping.remove(i);
+                    }
+                }
+            }
             return nextBatchId++;
         });
     }
@@ -198,6 +212,15 @@ public class MockInventoryApi implements InventoryApi {
     public void lookup(final String barcode, ApiCallback<Suggestion> callback) {
         run(callback, () -> {
             throw new ApiException(404, "Lookup needs a server");
+        });
+    }
+
+    @Override
+    public void getShoppingList(ApiCallback<List<ShoppingItem>> callback) {
+        run(callback, () -> {
+            synchronized (this) {
+                return new ArrayList<>(shopping);
+            }
         });
     }
 

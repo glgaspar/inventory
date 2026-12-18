@@ -53,6 +53,10 @@ All of these need a logged-in user (any role).
 | 13 | `PUT /products/{id}/image` | set the photo | raw image bytes (JPEG/PNG/WebP/GIF, ≤ 1 MB) | `200 Product` |
 | 14 | `DELETE /products/{id}/image` | remove the photo | — | `200 Product` |
 | 15 | `DELETE /batches/{id}` | undo a sent session | — | `204` / `403` not yours and not admin / `409` already undone |
+| 16 | `GET /shopping` | shopping list, unchecked first | — | `200 [ShoppingItem]` |
+| 17 | `POST /shopping` | add to the list | `{ "productId": 12, "quantity": 2 }` or `{ "name": "Leite condensado", "quantity": 1 }` | `201 ShoppingItem` / `200 ShoppingItem` already on the list (same product or same name, case ignored): quantity added, unchecked / `400` unknown product, empty name |
+| 18 | `PATCH /shopping/{id}` | check it, change the quantity | any of `checked`, `quantity` | `200 ShoppingItem` |
+| 19 | `DELETE /shopping/{id}` | take it off the list | — | `204` |
 | 8 | `GET /images/{id}` | product photos (no token needed, plain HTTP) | — | image |
 
 ## Types
@@ -97,7 +101,19 @@ All of these need a logged-in user (any role).
   "items": [
     { "productId": 12, "packages": 2, "amount": 10 },
     { "productId": 7,  "packages": 1, "amount": 1 }
-  ]
+  ],
+  "shoppingItemIds": [3, 4]   // optional: shopping list lines this fulfils, deleted in the same transaction
+}
+
+// ShoppingItem  (a line of the shopping list, shared by every user)
+{
+  "id": 3,
+  "product": { /* Product */ },  // null: not registered yet (first purchase); the app asks for its barcode
+  "name": "Arroz Tio João 5kg",  // the product's name, or what was typed
+  "quantity": 2,                 // packages to buy
+  "checked": true,               // bought
+  "username": "maria",           // who added it
+  "createdAt": "2026-09-22T13:05:00Z"
 }
 
 // Suggestion  (from /lookup; all fields may need fixing by the user, name may be "")
@@ -131,7 +147,7 @@ All of these need a logged-in user (any role).
   "action": "movements.create",   // login, login.failed, logout, password.change, user.create,
                                   // user.update, product.create, product.update, product.delete,
                                   // product.image, product.image.remove, movements.create,
-                                  // movements.undo, recipes.suggest
+                                  // movements.undo, recipes.suggest, shopping.add, shopping.remove
   "details": { "batchId": 42, "type": "in", "items": 2 },
   "ip": "192.168.0.23",
   "at": "2026-09-22T13:05:00Z"

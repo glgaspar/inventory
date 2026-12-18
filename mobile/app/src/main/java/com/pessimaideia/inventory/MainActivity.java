@@ -7,16 +7,25 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.pessimaideia.inventory.api.ApiCallback;
+import com.pessimaideia.inventory.api.ApiException;
 import com.pessimaideia.inventory.data.SessionStore;
+import com.pessimaideia.inventory.model.Movement;
+import com.pessimaideia.inventory.model.SessionItem;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.ui.ServerDialog;
 import com.pessimaideia.inventory.ui.inventory.InventoryActivity;
 import com.pessimaideia.inventory.ui.login.LoginActivity;
 import com.pessimaideia.inventory.ui.recipes.RecipesActivity;
 import com.pessimaideia.inventory.ui.session.SessionActivity;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import okhttp3.HttpUrl;
 
@@ -24,6 +33,7 @@ public class MainActivity extends AppCompatActivity {
 
     private SessionStore sessionStore;
     private Button continueButton;
+    private Button shoppingButton;
     private TextView serverStatus;
 
     @Override
@@ -41,6 +51,8 @@ public class MainActivity extends AppCompatActivity {
 
         continueButton.setOnClickListener(v -> openSession());
         findViewById(R.id.btn_new_session).setOnClickListener(v -> startNewSession());
+        shoppingButton = findViewById(R.id.btn_shopping);
+        shoppingButton.setOnClickListener(v -> confirmDiscard(this::loadShoppingList));
         findViewById(R.id.btn_inventory).setOnClickListener(v ->
                 startActivity(new Intent(this, InventoryActivity.class)));
         findViewById(R.id.btn_recipes).setOnClickListener(v ->
@@ -59,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
             openLogin();
             return;
         }
-        int count = sessionStore.load().size();
+        int count = sessionStore.load().size() + sessionStore.loadPending().size();
         if (count > 0) {
             continueButton.setText(getResources()
                     .getQuantityString(R.plurals.home_continue_session, count, count));
@@ -110,19 +122,67 @@ public class MainActivity extends AppCompatActivity {
 
 
     private void startNewSession() {
-        if (!sessionStore.hasSession()) {
+        confirmDiscard(() -> {
+            sessionStore.clear();
             openSession();
+        });
+    }
+
+    private void confirmDiscard(Runnable then) {
+        if (!sessionStore.hasSession()) {
+            then.run();
             return;
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.discard_session_title)
                 .setMessage(R.string.discard_session_message)
-                .setPositiveButton(R.string.discard, (dialog, which) -> {
-                    sessionStore.clear();
-                    openSession();
-                })
+                .setPositiveButton(R.string.discard, (dialog, which) -> then.run())
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /**
+     * Starts an entry session with what was checked as bought on the shopping list. Registered
+     * products go straight in; the others are left for the session to ask for their barcodes.
+     */
+    private void loadShoppingList() {
+        shoppingButton.setEnabled(false);
+        App.from(this).api().getShoppingList(new ApiCallback<List<ShoppingItem>>() {
+            @Override
+            public void onSuccess(List<ShoppingItem> list) {
+                if (isDestroyed()) return;
+                shoppingButton.setEnabled(true);
+                List<SessionItem> items = new ArrayList<>();
+                List<ShoppingItem> pending = new ArrayList<>();
+                for (ShoppingItem s : list) {
+                    if (!s.checked) continue;
+                    if (s.product == null) {
+                        pending.add(s);
+                        continue;
+                    }
+                    SessionItem item = new SessionItem(s.product, s.quantity);
+                    item.shoppingItemId = s.id;
+                    items.add(item);
+                }
+                if (items.isEmpty() && pending.isEmpty()) {
+                    Toast.makeText(MainActivity.this, R.string.shopping_nothing_checked, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                sessionStore.clear();
+                sessionStore.save(items);
+                sessionStore.savePending(pending);
+                sessionStore.saveType(Movement.Type.IN);
+                openSession();
+            }
+
+            @Override
+            public void onError(ApiException error) {
+                if (isDestroyed()) return;
+                shoppingButton.setEnabled(true);
+                Toast.makeText(MainActivity.this, getString(R.string.shopping_failed, error.getMessage()),
+                        Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void openSession() {

@@ -109,4 +109,9 @@
     <string name="recipes_off">As sugestões de receitas precisam de um servidor com elas ativadas.</string>
     <string name="recipes_no_stock">Não há nada da cozinha no estoque para cozinhar.</string>
     <string name="recipes_failed">Não foi possível sugerir: %1$s</string>
+    <string name="home_shopping">Da lista de compras</string>
+    <string name="shopping_nothing_checked">Nada na lista de compras está marcado como comprado</string>
+    <string name="shopping_failed">Não foi possível carregar a lista de compras: %1$s</string>
+    <string name="shopping_scan_next">Leia o código de: %1$s (×%2$d) · faltam %3$d</string>
+    <string name="shopping_skip">Pular</string>
 </resources>

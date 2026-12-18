@@ -8,6 +8,7 @@ import com.pessimaideia.inventory.model.Category;
 import com.pessimaideia.inventory.model.Movement;
 import com.pessimaideia.inventory.model.Product;
 import com.pessimaideia.inventory.model.SessionItem;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.model.Unit;
 
 import org.junit.Before;
@@ -79,6 +80,25 @@ public class SessionStoreTest {
         store.save(new ArrayList<>());
 
         assertFalse(store.hasSession());
+    }
+
+    @Test
+    public void pendingShoppingItemsAreASessionUntilCleared() {
+        List<ShoppingItem> pending = new ArrayList<>();
+        pending.add(new ShoppingItem(5, null, "Leite condensado", 3, true));
+        store.savePending(pending);
+
+        assertTrue(store.hasSession());
+        List<ShoppingItem> loaded = new SessionStore(temp.getRoot()).loadPending();
+        assertEquals(1, loaded.size());
+        assertEquals("Leite condensado", loaded.get(0).name);
+        assertEquals(3, loaded.get(0).quantity);
+
+        store.save(new ArrayList<>());
+        assertTrue("emptying the scanned rows keeps the pending ones", store.hasSession());
+        store.clear();
+        assertFalse(store.hasSession());
+        assertTrue(store.loadPending().isEmpty());
     }
 
     @Test

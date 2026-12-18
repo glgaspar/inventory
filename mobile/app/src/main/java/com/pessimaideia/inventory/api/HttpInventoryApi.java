@@ -12,6 +12,7 @@ import com.pessimaideia.inventory.model.Movement;
 import com.pessimaideia.inventory.model.MovementBatch;
 import com.pessimaideia.inventory.model.Product;
 import com.pessimaideia.inventory.model.RecipeResult;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.model.Suggestion;
 
 import java.io.IOException;
@@ -35,6 +36,7 @@ public class HttpInventoryApi implements InventoryApi {
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final Type INVENTORY_LIST = new TypeToken<List<InventoryItem>>() {}.getType();
     private static final Type MOVEMENT_LIST = new TypeToken<List<Movement>>() {}.getType();
+    private static final Type SHOPPING_LIST = new TypeToken<List<ShoppingItem>>() {}.getType();
 
     private static class CreatedId {
         long id;
@@ -142,6 +144,12 @@ public class HttpInventoryApi implements InventoryApi {
     public void lookup(String barcode, ApiCallback<Suggestion> callback) {
         HttpUrl url = url("lookup").addPathSegment(barcode).build();
         run(callback, () -> gson.fromJson(call(get(url)), Suggestion.class));
+    }
+
+    @Override
+    public void getShoppingList(ApiCallback<List<ShoppingItem>> callback) {
+        HttpUrl url = url("shopping").build();
+        run(callback, () -> gson.<List<ShoppingItem>>fromJson(call(get(url)), SHOPPING_LIST));
     }
 
     @Override

@@ -36,7 +36,7 @@ PG_HOST=localhost PG_PORT=55432 PG_USER=inventory PG_PASSWORD=inventory PG_DBNAM
 
 Without `PG_HOST` the tests are skipped.
 
-Web UI: open `http://<host>:8080/web/` and log in with the same users as the app. It has the inventory, product history (with who sent each movement), entry/usage sessions by barcode (a USB barcode scanner works in the input), and, for admins, users and the activity log. Text follows the browser language (pt-BR or English). It keeps the token and an unsent session in `localStorage`.
+Web UI: open `http://<host>:8080/web/` and log in with the same users as the app. It has the inventory, product history (with who sent each movement), entry/usage sessions by barcode (a USB barcode scanner works in the input), the shopping list (registered products or free text; check items while shopping, then *Dar entrada nos comprados* records an entry for the registered ones and takes them off the list; the unregistered ones are scanned in on the CN51 with *Da lista de compras*), and, for admins, users and the activity log. Text follows the browser language (pt-BR or English). It keeps the token and an unsent session in `localStorage`.
 
 Unknown barcodes: `GET /lookup/{barcode}` asks Open Food Facts, Open Products Facts and Open Beauty Facts at the same time (free, no key). Found products are cached forever, misses for 7 days, failures not at all. The result is only a suggestion: the user confirms or fixes it in the new-product form.
 

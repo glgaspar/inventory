@@ -41,6 +41,38 @@
             android:text="@string/type_out" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/pending_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginRight="8dp"
+        android:background="@drawable/bg_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/pending_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/fd_text"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btn_skip_pending"
+            style="@style/Widget.Inventory.Button.Outlined"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="8dp"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:text="@string/shopping_skip" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

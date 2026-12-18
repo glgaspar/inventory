@@ -19,6 +19,7 @@ import (
 	"github.com/glgaspar/inventory/api/lookup"
 	"github.com/glgaspar/inventory/api/movements"
 	"github.com/glgaspar/inventory/api/products"
+	"github.com/glgaspar/inventory/api/shopping"
 	"github.com/labstack/echo/v4"
 )
 
@@ -44,7 +45,7 @@ type client struct {
 }
 
 func setup(t *testing.T) *client {
-	if _, err := conn.Exec("drop table if exists activity, movements, batches, products, tokens, users, lookups, images, recipe_suggestions"); err != nil {
+	if _, err := conn.Exec("drop table if exists activity, movements, batches, products, tokens, users, lookups, images, recipe_suggestions, shopping_items"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Migrate(conn); err != nil {
@@ -608,5 +609,72 @@ func TestLoginLimitPerRealIP(t *testing.T) {
 	admin.call("GET", "/activity?limit=1", "", 200, &log)
 	if log[0].IP != "198.51.100.8" {
 		t.Fatalf("activity should record the real IP, got %s", log[0].IP)
+	}
+}
+
+func TestShoppingList(t *testing.T) {
+	c := setup(t)
+	c.call("POST", "/products", rice, 201, nil)
+
+	var rice1, milk shopping.Item
+	c.call("POST", "/shopping", `{"productId":1,"quantity":2}`, 201, &rice1)
+	if rice1.Product == nil || rice1.Product.Barcode != "789" || rice1.Name != "Arroz 5kg" || rice1.Quantity != 2 || rice1.Username != "admin" {
+		t.Fatalf("registered item %+v", rice1)
+	}
+	c.call("POST", "/shopping", `{"name":"  Leite Ninho "}`, 201, &milk)
+	if milk.Product != nil || milk.Name != "Leite Ninho" || milk.Quantity != 1 || milk.Checked {
+		t.Fatalf("new item %+v", milk)
+	}
+	var merged shopping.Item
+	c.call("POST", "/shopping", `{"productId":1,"quantity":3}`, 200, &merged)
+	c.call("POST", "/shopping", `{"name":"leite ninho"}`, 200, nil)
+	if merged.ID != rice1.ID || merged.Quantity != 5 {
+		t.Fatalf("same product must add to the existing line %+v", merged)
+	}
+	rice1.Quantity, milk.Quantity = 5, 2
+	c.call("POST", "/shopping", `{"name":" "}`, 400, nil)
+	c.call("POST", "/shopping", `{"productId":99}`, 400, nil)
+	c.call("POST", "/shopping", `{"name":"x","quantity":-1}`, 400, nil)
+
+	var updated shopping.Item
+	c.call("PATCH", "/shopping/"+jsonNumber(rice1.ID), `{"checked":true}`, 200, &updated)
+	if !updated.Checked || updated.Quantity != 5 || updated.Product == nil {
+		t.Fatalf("checked %+v", updated)
+	}
+	c.call("POST", "/shopping", `{"productId":1}`, 200, &updated)
+	if updated.Checked || updated.Quantity != 6 {
+		t.Fatalf("adding more unchecks it %+v", updated)
+	}
+	c.call("PATCH", "/shopping/"+jsonNumber(rice1.ID), `{"checked":true}`, 200, nil)
+	c.call("PATCH", "/shopping/"+jsonNumber(milk.ID), `{"quantity":3}`, 200, &updated)
+	if updated.Checked || updated.Quantity != 3 {
+		t.Fatalf("quantity %+v", updated)
+	}
+	c.call("PATCH", "/shopping/99", `{"checked":true}`, 404, nil)
+
+	var list []shopping.Item
+	c.call("GET", "/shopping", "", 200, &list)
+	if len(list) != 2 || list[0].ID != milk.ID || list[1].ID != rice1.ID {
+		t.Fatalf("list (unchecked first) %+v", list)
+	}
+
+	c.call("POST", "/movements", `{"type":"in","at":"2026-09-01T10:00:00Z","items":[{"productId":1,"packages":2,"amount":10}],
+		"shoppingItemIds":[`+jsonNumber(rice1.ID)+`]}`, 201, nil)
+	c.call("GET", "/shopping", "", 200, &list)
+	if len(list) != 1 || list[0].ID != milk.ID {
+		t.Fatalf("list after entry %+v", list)
+	}
+	c.call("POST", "/movements", `{"type":"in","at":"2026-09-01T10:00:00Z","items":[{"productId":99,"packages":1,"amount":1}],
+		"shoppingItemIds":[`+jsonNumber(milk.ID)+`]}`, 400, nil)
+	c.call("GET", "/shopping", "", 200, &list)
+	if len(list) != 1 {
+		t.Fatalf("a failed entry must keep the list %+v", list)
+	}
+
+	c.call("DELETE", "/shopping/"+jsonNumber(milk.ID), "", 204, nil)
+	c.call("DELETE", "/shopping/"+jsonNumber(milk.ID), "", 404, nil)
+	c.call("GET", "/shopping", "", 200, &list)
+	if len(list) != 0 {
+		t.Fatalf("list after delete %+v", list)
 	}
 }

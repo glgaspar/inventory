@@ -4,6 +4,7 @@ import com.pessimaideia.inventory.model.Movement;
 import com.pessimaideia.inventory.model.MovementBatch;
 import com.pessimaideia.inventory.model.Product;
 import com.pessimaideia.inventory.model.RecipeResult;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.model.Suggestion;
 import java.util.List;
 
@@ -28,6 +29,9 @@ public interface InventoryApi {
     void getMovements(long productId, ApiCallback<List<Movement>> callback);
 
     void lookup(String barcode, ApiCallback<Suggestion> callback);
+
+    /** GET /shopping — unchecked first. */
+    void getShoppingList(ApiCallback<List<ShoppingItem>> callback);
 
     void suggestRecipes(String hint, String lang, boolean refresh, ApiCallback<RecipeResult> callback);
 }

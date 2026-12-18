@@ -13,6 +13,7 @@ import com.pessimaideia.inventory.model.InventoryItem;
 import com.pessimaideia.inventory.model.Movement;
 import com.pessimaideia.inventory.model.MovementBatch;
 import com.pessimaideia.inventory.model.Product;
+import com.pessimaideia.inventory.model.ShoppingItem;
 import com.pessimaideia.inventory.model.Unit;
 
 import org.junit.After;
@@ -290,6 +291,42 @@ public class HttpInventoryApiTest {
         assertEquals(Movement.Type.OUT, movements.result.get(0).type);
         assertEquals("/api/inventory", server.takeRequest().getPath());
         assertEquals("/api/products/1/movements", server.takeRequest().getPath());
+    }
+
+    @Test
+    public void shoppingListParsesRegisteredAndNewItems() throws Exception {
+        server.enqueue(new MockResponse().setBody("[{\"id\":3,\"product\":null,\"name\":\"Leite\",\"quantity\":2,"
+                + "\"checked\":true,\"username\":\"maria\"},{\"id\":4,\"product\":" + RICE
+                + ",\"name\":\"Arroz 5kg\",\"quantity\":1,\"checked\":false}]"));
+        RecordingCallback<List<ShoppingItem>> cb = new RecordingCallback<>();
+
+        api.getShoppingList(cb);
+
+        assertEquals(2, cb.result.size());
+        assertNull(cb.result.get(0).product);
+        assertEquals("Leite", cb.result.get(0).name);
+        assertEquals(2, cb.result.get(0).quantity);
+        assertTrue(cb.result.get(0).checked);
+        assertEquals("7896004000015", cb.result.get(1).product.barcode);
+        assertEquals("/api/shopping", server.takeRequest().getPath());
+    }
+
+    @Test
+    public void batchSendsShoppingItemIdsOnlyWhenThereAreSome() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(201).setBody("{\"id\":1}"));
+        server.enqueue(new MockResponse().setResponseCode(201).setBody("{\"id\":2}"));
+        MovementBatch plain = new MovementBatch(Movement.Type.IN, "2026-09-22T13:05:00Z",
+                Collections.singletonList(new MovementBatch.Item(1, 2, 10)));
+        MovementBatch fromList = new MovementBatch(Movement.Type.IN, "2026-09-22T13:05:00Z",
+                Collections.singletonList(new MovementBatch.Item(1, 2, 10)));
+        fromList.shoppingItemIds = Collections.singletonList(9L);
+
+        api.sendMovements(plain, new RecordingCallback<>());
+        api.sendMovements(fromList, new RecordingCallback<>());
+
+        assertFalse(server.takeRequest().getBody().readUtf8().contains("shoppingItemIds"));
+        JsonObject body = new JsonParser().parse(server.takeRequest().getBody().readUtf8()).getAsJsonObject();
+        assertEquals(9, body.getAsJsonArray("shoppingItemIds").get(0).getAsLong());
     }
 
     @Test

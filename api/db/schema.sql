@@ -73,3 +73,14 @@ create table if not exists recipe_suggestions (
 
 alter table batches add column if not exists undone_at timestamptz;
 alter table batches add column if not exists undone_by bigint references users (id);
+
+create table if not exists shopping_items (
+    id bigserial primary key,
+    product_id bigint references products (id) on delete cascade,
+    name text check (char_length(name) between 1 and 200),
+    quantity int not null default 1 check (quantity between 1 and 9999),
+    checked boolean not null default false,
+    user_id bigint not null references users (id),
+    created_at timestamptz not null default now(),
+    check (product_id is not null or name is not null)
+);

@@ -29,6 +29,10 @@ const strings = {
     thinking: 'Thinking… this can take up to a minute', minutes: '%1 min', servings: '%1 servings', ingredients: 'Ingredients',
     steps: 'Steps', missingItems: 'To buy: %1', fromStock: 'in stock', recipesOff: 'Recipe suggestions are not configured on the server.',
     noKitchenStock: 'There is nothing from the kitchen in stock to cook with.', suggestedBy: 'Suggested by %1 · %2', cachedNote: ' (saved)',
+    shopping: 'Shopping list', shoppingAdd: 'Add', shoppingAddHint: 'Product or something new', quantity: 'Qty',
+    shoppingEmpty: 'The list is empty', notRegistered: 'new', checkout: 'Add bought items to stock (%1)',
+    checkoutConfirm: 'Record an entry for the bought items that are registered (%1) and take them off the list?',
+    scanNewHint: 'Bought but not registered yet: %1. On the scanner, use “From shopping list” to scan their barcodes.',
   },
   pt: {
     app: 'Inventário', inventory: 'Estoque', movement: 'Movimentação', users: 'Usuários', activity: 'Atividade',
@@ -58,6 +62,10 @@ const strings = {
     thinking: 'Pensando… pode levar até um minuto', minutes: '%1 min', servings: '%1 porções', ingredients: 'Ingredientes',
     steps: 'Modo de preparo', missingItems: 'Falta comprar: %1', fromStock: 'no estoque', recipesOff: 'As sugestões de receitas não estão configuradas no servidor.',
     noKitchenStock: 'Não há nada da cozinha no estoque para cozinhar.', suggestedBy: 'Sugerido por %1 · %2', cachedNote: ' (salvo)',
+    shopping: 'Lista de compras', shoppingAdd: 'Adicionar', shoppingAddHint: 'Produto ou algo novo', quantity: 'Qtd.',
+    shoppingEmpty: 'A lista está vazia', notRegistered: 'novo', checkout: 'Dar entrada nos comprados (%1)',
+    checkoutConfirm: 'Registrar a entrada dos itens comprados que têm cadastro (%1) e tirá-los da lista?',
+    scanNewHint: 'Comprados sem cadastro: %1. No coletor, use “Da lista de compras” para ler os códigos.',
   },
 };
 
@@ -144,6 +152,7 @@ const routes = {
   inventory: viewInventory,
   product: viewProduct,
   movement: viewMovement,
+  shopping: viewShopping,
   recipes: viewRecipes,
   users: viewUsers,
   activity: viewActivity,
@@ -182,6 +191,7 @@ function nav(current) {
     h('span', { class: 'brand' }, t('app')),
     link('inventory', t('inventory')),
     link('movement', t('movement')),
+    link('shopping', t('shopping')),
     link('recipes', t('recipes')),
     me.admin && link('users', t('users')),
     me.admin && link('activity', t('activity')),
@@ -575,6 +585,89 @@ function viewMovement(el) {
     h('div', { class: 'row end' }, discardButton, sendButton),
   );
   barcode.focus();
+}
+
+async function viewShopping(el) {
+  let [items, products] = await Promise.all([api('GET', '/shopping'), api('GET', '/products')]);
+  const fail = e => { if (e.status !== 401) toast(e.message, true); };
+  const what = h('input', { class: 'grow', list: 'product-names', required: true, maxlength: '200', placeholder: t('shoppingAddHint') });
+  const qty = h('input', { class: 'tiny', type: 'number', min: '1', max: '9999', step: '1', value: '1', required: true, title: t('quantity') });
+  const list = h('div');
+  const footer = h('div');
+
+  const replace = item => {
+    items = items.map(i => i.id === item.id ? item : i);
+    draw();
+  };
+  const patch = (item, change) => api('PATCH', '/shopping/' + item.id, change).then(replace, e => { fail(e); draw(); });
+  const remove = item => api('DELETE', '/shopping/' + item.id).then(() => {
+    items = items.filter(i => i !== item);
+    draw();
+  }, fail);
+
+  function draw() {
+    items.sort((a, b) => a.checked - b.checked || a.id - b.id);
+    const rows = items.map(i => h('tr', { class: i.checked ? 'done' : null },
+      h('td', null, h('label', { class: 'inline' },
+        h('input', { type: 'checkbox', checked: i.checked, onchange: e => patch(i, { checked: e.target.checked }) }),
+        h('span', { class: 'name' }, i.name),
+        !i.product && h('span', { class: 'pill new' }, t('notRegistered')))),
+      h('td', { class: 'num' },
+        h('button', { class: 'outline icon', title: t('fewer'), disabled: i.quantity <= 1, onclick: () => patch(i, { quantity: i.quantity - 1 }) }, '−'),
+        ' ', num(i.quantity), ' ',
+        h('button', { class: 'outline icon', title: t('more'), onclick: () => patch(i, { quantity: i.quantity + 1 }) }, '+')),
+      h('td', { class: 'num' }, h('button', { class: 'link', title: t('remove'), onclick: () => remove(i) }, '✕')),
+    ));
+    list.replaceChildren(table([[t('name'), 'wide'], [t('quantity'), 'num'], ['', 'num']], rows, t('shoppingEmpty')));
+
+    const bought = items.filter(i => i.checked && i.product);
+    const boughtNew = items.filter(i => i.checked && !i.product).length;
+    footer.replaceChildren(
+      boughtNew > 0 && h('p', { class: 'muted' }, t('scanNewHint', boughtNew)),
+      h('div', { class: 'row end' }, h('button', { disabled: !bought.length, onclick: () => checkout(bought) }, t('checkout', bought.length))),
+    );
+  }
+
+  async function checkout(bought) {
+    if (!confirm(t('checkoutConfirm', bought.length))) return;
+    try {
+      await api('POST', '/movements', {
+        type: 'in',
+        at: new Date().toISOString(),
+        items: bought.map(i => ({ productId: i.product.id, packages: i.quantity, amount: i.quantity * i.product.packageSize })),
+        shoppingItemIds: bought.map(i => i.id),
+      });
+      items = items.filter(i => !bought.includes(i));
+      draw();
+      toast(t('sent'));
+    } catch (e) { fail(e); }
+  }
+
+  const form = h('form', {
+    class: 'row',
+    onsubmit: async e => {
+      e.preventDefault();
+      const text = what.value.trim();
+      const product = products.find(p => p.name.toLowerCase() === text.toLowerCase());
+      try {
+        const item = await api('POST', '/shopping', product
+          ? { productId: product.id, quantity: Number(qty.value) }
+          : { name: text, quantity: Number(qty.value) });
+        items = items.filter(i => i.id !== item.id).concat(item);
+        what.value = '';
+        qty.value = '1';
+        draw();
+        what.focus();
+      } catch (err) { fail(err); }
+    },
+  }, what, qty, h('button', null, t('shoppingAdd')));
+
+  draw();
+  el.replaceChildren(
+    h('h1', null, t('shopping')),
+    h('datalist', { id: 'product-names' }, products.map(p => h('option', { value: p.name }))),
+    form, list, footer,
+  );
 }
 
 function viewRecipes(el) {
